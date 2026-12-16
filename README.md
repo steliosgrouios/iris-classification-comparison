@@ -1,36 +1,78 @@
-# Multi-Class Classification & Model Comparison on the Iris Dataset
+# Leakage-Free Classifier Comparison on the Iris Dataset
 
-An exploratory machine learning and model comparison workflow in Python (`scikit-learn`, `pandas`, `seaborn`, `matplotlib`) evaluating multiple classification algorithms and parameter configurations on the classic Iris dataset.
+A Python (`scikit-learn`) workflow that compares six classification algorithms on the Iris dataset using a methodologically sound evaluation protocol: leakage-free pipelines, hyperparameter tuning with cross-validation, and nested cross-validation for a fair model comparison.
 
-## Overview
+## Motivation
 
-This project compares several supervised classification approaches across different hyperparameter settings and random train/test splits, using evaluation metrics, confusion matrices, feature distributions, and feature importance analysis to inspect model behavior and trade-offs.
+A first version of this project (an academic assignment) tuned parameters by looking at test-set accuracy and compared models on different random splits. With only 38 test samples, a single misclassification changes accuracy by ~2.6%, so those differences were mostly noise. This repository is a rewrite that fixes the evaluation methodology and reports uncertainty honestly.
 
-## Models & Experiments Included
+## Methodology
 
-* **K-Nearest Neighbors (KNN):** Evaluated across different neighborhood sizes (`k = 3, 5, 7, 8`) and a range of `k` values (`1` to `20`) to observe sensitivity to `k` and accuracy trends.
-* **Support Vector Machines (SVM):** Tested with linear, RBF, and polynomial (`degree = 2` and `degree = 3`) kernels, accompanied by classification reports and confusion matrices.
-* **Logistic Regression:** Compared standard configuration against L1 (Lasso) and Elastic Net regularization.
-* **Decision Trees:** Explored combinations of splitting criteria (`gini`, `entropy`) and tree depth (`max_depth`), along with tree structure visualizations.
-* **Random Forest:** Evaluated ensemble performance (`n_estimators = 100` and `500`, across different `random_state` values), confusion matrices, scatter plots, and feature importance rankings.
-* **Gaussian Naive Bayes:** Tested across different `random_state` splits with feature KDE distribution plots, confusion matrices, and scatter visualizations.
+1. **One shared stratified split** (75% train / 25% test) for all models, so comparisons are like-for-like.
+2. **Pipelines:** scaling (`StandardScaler`) is part of each pipeline for scale-sensitive models (KNN, SVM, Logistic Regression, Gaussian NB), so no information leaks from validation folds.
+3. **Hyperparameter tuning** with `GridSearchCV` (5-fold stratified) on the training set only.
+4. **Held-out test set** used once per model for the final report (accuracy, macro precision/recall/F1, confusion matrix).
+5. **Nested cross-validation** on the full dataset (inner loop: tuning, outer loop: evaluation) to compare models without optimistic bias.
+
+## Models & Search Spaces
+
+| Model | Tuned hyperparameters |
+|---|---|
+| KNN | `n_neighbors` = 1..20 |
+| SVM | kernel (linear, RBF, polynomial deg. 2/3), `C` |
+| Logistic Regression | `C`, `l1_ratio` (L2 / Elastic Net / L1) |
+| Decision Tree | criterion (gini, entropy), `max_depth` |
+| Random Forest | `n_estimators`, `max_depth` |
+| Gaussian Naive Bayes | `var_smoothing` |
+
+## Results
+
+Nested 5x5 cross-validation accuracy (seed 42):
+
+| Model | Nested CV accuracy (mean ± std) | Test accuracy |
+|---|---|---|
+| KNN | 0.9667 ± 0.0298 | 0.9737 |
+| Logistic Regression | 0.9667 ± 0.0298 | 0.9211 |
+| SVM | 0.9600 ± 0.0133 | 0.9211 |
+| Decision Tree | 0.9600 ± 0.0249 | 0.8947 |
+| Random Forest | 0.9600 ± 0.0249 | 0.9211 |
+| Gaussian NB | 0.9600 ± 0.0249 | 0.9211 |
+
+The full table (including macro metrics and best parameters) is written to `outputs/model_comparison_summary.csv`.
 
 ## Key Observations
 
-* **Class Separability & Feature Role:** *Iris-setosa* is cleanly separated from *Iris-versicolor* and *Iris-virginica*, whereas *versicolor* and *virginica* show partial overlap that drives most misclassifications across models. Petal measurements (`petal length` and `petal width`) carry the highest importance compared to sepal measurements.
-* **Split & Parameter Sensitivity:** Variations in `random_state` and model parameters (such as `k`, kernel choice, regularization, depth, and ensemble size) affect exact test metrics, highlighting the importance of inspecting per-class precision, recall, F1-score, and confusion matrices rather than relying on a single score.
+* **Models are statistically indistinguishable here.** All six reach 96–97% nested CV accuracy, with standard deviations (1.3–3%) larger than the gaps between models. Differences on the 38-sample test set (e.g. KNN 97.4% vs. Decision Tree 89.5%) correspond to 1–3 samples and should not be read as a ranking.
+* **Class separability:** *Iris-setosa* is cleanly separated; nearly all errors involve *versicolor* vs. *virginica*, which partially overlap.
+* **Feature importance:** petal length and petal width are the most informative features, according to the Random Forest importances.
+* **Evaluation matters more than the algorithm:** on a dataset this easy, the choice of evaluation protocol changes the conclusions more than the choice of model.
 
-## Tools & Libraries
+## Outputs
 
-* **Language:** Python
-* **Data & Visualization:** `pandas`, `numpy`, `matplotlib`, `seaborn`
-* **Modeling & Evaluation:** `scikit-learn` (`KNeighborsClassifier`, `SVC`, `LogisticRegression`, `DecisionTreeClassifier`, `RandomForestClassifier`, `GaussianNB`, `classification_report`, `confusion_matrix`, `accuracy_score`)
+Running the script creates an `outputs/` folder with:
+
+* confusion matrices for every model (`cm_*.png`)
+* KNN cross-validated accuracy curve for k = 1..20 (`knn_cv_accuracy.png`)
+* decision tree visualization (`decision_tree.png`)
+* Random Forest feature importances and a scatter plot of the top two features
+* per-class KDE feature distributions (`kde_distributions.png`)
+* `model_comparison_summary.csv`
+
+## Getting Started
+
+```bash
+pip install numpy pandas matplotlib seaborn scikit-learn
+python iris_classifiers.py
+```
+
+Tested with scikit-learn 1.9. The Logistic Regression grid uses `l1_ratio` instead of the deprecated `penalty` argument, so older scikit-learn versions may need a small adjustment.
 
 ## Repository Structure
 
-* machine_learning.ipynb` — Google Colab notebook containing data loading, model training, evaluation outputs, and visualizations.
-* `README.md` — Project summary and methodology overview.
+* `iris_classifiers.py` — full pipeline: data loading, tuning, evaluation, nested CV, and plots.
+* `README.md` — project summary and methodology.
 
-## Notes
+## Limitations & Next Steps
 
-Developed as an academic Machine Learning assignment/project and organized for portfolio presentation. Future improvements include consolidating repeated cells into modular helper functions, adding cross-validation (`StratifiedKFold`), and summarizing all model metrics in a single comparison table.
+* Iris is small and easy; conclusions about relative model quality do not transfer to harder datasets.
+* Natural extensions: repeated CV with a statistical significance test between models, learning curves, and applying the same protocol to a larger real-world dataset.
