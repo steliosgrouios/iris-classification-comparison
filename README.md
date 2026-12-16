@@ -69,7 +69,7 @@ Tested with scikit-learn 1.9. The Logistic Regression grid uses `l1_ratio` inste
 
 ## Repository Structure
 
-* `iris_classifiers.py` — full pipeline: data loading, tuning, evaluation, nested CV, and plots.
+* `iris-classification-comparison.py` — full pipeline: data loading, tuning, evaluation, nested CV, and plots.
 * `README.md` — project summary and methodology.
 
 ## Limitations & Next Steps
